@@ -225,7 +225,7 @@
         let state = {
             step: 0, isTyping: false,
             data: { 
-                nome: '', cnpj: '', razaoSocial: '', municipio: '',
+                nome: '', cnpj: '', razaoSocial: '', municipio: '', celular: '',
                 valor: 10000, prazo: 12, faturamento: '', maquininha: '',
                 objetivo: '', contaMovimento: '', confirmouCnpj: ''
             }
@@ -341,7 +341,7 @@
             salvarProgresso();
             
             if (value === 'SIM') {
-                state.step = 2; // Avança para o simulador
+                state.step = 2; // Avança para pedir o celular
                 executeStep();
             } else {
                 state.step = 1; // Volta para corrigir
@@ -358,7 +358,7 @@
         function waitForInput(key, type, placeholder, validatorFn, errorMsg, maskFn = null, callbackFn = null, manualAdvance = false) {
             userInput.disabled = false; sendBtn.disabled = false; userInput.type = type; userInput.placeholder = placeholder; userInput.value = ''; userInput.focus();
             currentValidator = { fn: validatorFn, msg: errorMsg }; currentMask = maskFn;
-            preventAutoStep = manualAdvance; // Avisa o submit se deve ou não avançar sozinho
+            preventAutoStep = manualAdvance;
 
             return new Promise(resolve => {
                 currentResolve = (val) => {
@@ -384,8 +384,6 @@
             
             resolveFn(val); 
             
-            // Se o modo de avanço manual estiver ativo, NÃO avança o step aqui.
-            // Deixa a função de callback (como a confirmarCNPJ) assumir o controle.
             if (!preventAutoStep) {
                 state.step++; 
                 executeStep();
@@ -565,17 +563,26 @@
                                 executeStep();
                             }
                         },
-                        true // manualAdvance = true (impede que o submit avance sozinho)
+                        true // manualAdvance = true
                     );
                     break;
 
                 case 2:
                     await sendBotMessage("Perfeito! Dados confirmados. ✅", '', 1000);
-                    await sendBotMessage("Agora vamos simular o valor. Abrindo a calculadora...", '', 1000);
-                    renderSimulatorCard();
+                    await sendBotMessage("Agora, qual o seu **número de Celular (com DDD)** para enviarmos o resultado da análise?", '', 1500);
+                    waitForInput('celular', 'tel', '(00) 00000-0000', 
+                        val => val.replace(/\D/g,'').length >= 10, 
+                        "Digite um celular válido com DDD.", 
+                        maskPhone
+                    );
                     break;
 
                 case 3:
+                    await sendBotMessage("Anotado! Agora vamos simular o valor. Abrindo a calculadora...", '', 1000);
+                    renderSimulatorCard();
+                    break;
+
+                case 4:
                     await sendBotMessage("Qual é o seu **recebimento mensal** (faturamento da empresa)?", '', 1200);
                     const optsFat = `
                         <div class="options-group flex flex-col gap-2 mt-1 w-full max-w-[280px]">
@@ -589,7 +596,7 @@
                     scrollToBottom();
                     break;
 
-                case 4:
+                case 5:
                     await sendBotMessage("Qual é a **maquininha de cartão** que você mais usa diariamente?", '', 1200);
                     const optsMaq = `
                         <div class="options-group flex flex-col gap-2 mt-1 w-full max-w-[280px]">
@@ -605,7 +612,7 @@
                     scrollToBottom();
                     break;
 
-                case 5:
+                case 6:
                     await sendBotMessage("Qual o **motivo principal** da busca por capital de giro hoje?", '', 1200);
                     const optsObj = `
                         <div class="options-group flex flex-col gap-2 mt-1 w-full max-w-[280px]">
@@ -620,7 +627,7 @@
                     scrollToBottom();
                     break;
 
-                case 6:
+                case 7:
                     await sendBotMessage("Quase lá! Qual banco você **mais movimenta** no dia a dia?", '', 1200);
                     const optsBanco = `
                         <div class="options-group flex flex-col gap-2 mt-1 w-full max-w-[280px]">
@@ -637,7 +644,7 @@
                     scrollToBottom();
                     break;
 
-                case 7:
+                case 8:
                     await sendBotMessage(`Excelente! Estou conectando seus dados ao servidor para a análise final...`, '', 1500);
                     await showTyping(2000);
                     await sendBotMessage("🔍 **Acessando base de dados...** Verificando histórico do CNPJ...", '', 500);
@@ -651,7 +658,7 @@
                     executeStep();
                     break;
 
-                case 8:
+                case 9:
                     await sendBotMessage(`🎉 **PARABÉNS, ${state.data.nome.split(' ')[0].toUpperCase()}!** Conseguimos pré-aprovar a liberação de **${formatMoney(state.data.valor)}** para o seu negócio!`, '', 1000);
                     await sendBotMessage("⚠️ **AVISO:** Para a sua proteção, o saque desse capital aprovado é feito **EXCLUSIVAMENTE** instalando o nosso Aplicativo Oficial.", '', 2000);
                     await sendBotMessage("Como medida extra de segurança, precisamos confirmar seus dados na próxima etapa.", '', 1500);
@@ -688,7 +695,7 @@
                         const dadosLead = {
                             nome: state.data.nome,
                             cnpj: state.data.cnpj || 'Não informado',
-                            celular: 'Apenas no WhatsApp',
+                            celular: state.data.celular, // AQUI ESTÁ O NÚMERO QUE O USUÁRIO DIGITOU
                             faturamento: state.data.faturamento,
                             valor: state.data.valor,
                             maquininha: state.data.maquininha,
@@ -711,7 +718,7 @@
         window.resetApp = () => { 
             limparProgresso();
             state.step = 0; 
-            state.data = { nome: '', cnpj: '', razaoSocial: '', municipio: '', valor: 10000, prazo: 12, faturamento: '', maquininha: '', objetivo: '', contaMovimento: '', confirmouCnpj: '' };
+            state.data = { nome: '', cnpj: '', razaoSocial: '', municipio: '', celular: '', valor: 10000, prazo: 12, faturamento: '', maquininha: '', objetivo: '', contaMovimento: '', confirmouCnpj: '' };
             messagesList.innerHTML = ''; 
             executeStep(); 
         };
